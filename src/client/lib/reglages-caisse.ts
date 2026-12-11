@@ -14,13 +14,14 @@ export const CAISSE_KEYS = [
   "caisse.tva_active", "caisse.tva_taux",
   "caisse.mentions_fr", "caisse.mentions_en",
   "caisse.remises", "caisse.remise_plafond", "caisse.pourboires", "caisse.acomptes", "caisse.avoirs_reception", "caisse.encaissement_praticienne",
+  "caisse.bons", "caisse.bons_obligatoires", "caisse.bons_annulation_reception",
   "caisse.moyens",
   "caisse.imprimante", "caisse.imprimer_logo",
 ] as const;
 
 export type CaisseKey = (typeof CAISSE_KEYS)[number];
 
-const BOOLEANS: readonly string[] = ["caisse.tva_active", "caisse.remises", "caisse.pourboires", "caisse.acomptes", "caisse.avoirs_reception", "caisse.encaissement_praticienne", "caisse.imprimer_logo"];
+const BOOLEANS: readonly string[] = ["caisse.tva_active", "caisse.remises", "caisse.pourboires", "caisse.acomptes", "caisse.avoirs_reception", "caisse.encaissement_praticienne", "caisse.bons", "caisse.bons_obligatoires", "caisse.bons_annulation_reception", "caisse.imprimer_logo"];
 
 /** Valeurs du serveur en texte : `oui`/`non`, taux dans la langue de l'écran (`19,25`), moyens séparés par des virgules. */
 export function caisseValues(settings: Setting[], lang: Lang): Record<CaisseKey, string> {

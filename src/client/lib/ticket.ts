@@ -8,7 +8,7 @@
 import type { Lang } from "../i18n/translate.ts";
 import type { Appointment, Product, Service } from "../types.ts";
 import { pickText } from "./bilingual.ts";
-import type { Invoice } from "./caisse-types.ts";
+import type { Invoice, Slip } from "./caisse-types.ts";
 import { saleTotals, type DiscountKind, type DiscountReason, type Totals } from "../../shared/caisse.ts";
 import { entierMineur } from "../../shared/montants.ts";
 import { QUANTITE_MAX } from "../../shared/supplements.ts";
@@ -56,6 +56,8 @@ export interface Ticket {
    * décoché la case, sinon l'acompte choisi.
    */
   deposit_id?: number | null;
+  /** Bon de prestation de comptoir que cette vente solde (ticket ouvert depuis le bon) ; absent sinon. */
+  slip_id?: number | null;
 }
 
 /**
@@ -220,6 +222,39 @@ export function fromAppointment(apt: Appointment, requestId: string = newRequest
 }
 
 /**
+ * Ticket pré-rempli par un bon de prestation de comptoir : sa cliente, ses prestations avec leur praticienne
+ * et leurs suppléments (le libre avec son prix saisi) ; la vente envoie `slip_id` et solde le bon.
+ */
+export function fromSlip(slip: Slip, requestId: string = newRequestId()): Ticket {
+  const lines = slip.lines.filter((l) => l.kind === "service" && l.parent_line_id === null && l.ref_id !== null).map((l): TicketLine => {
+    const line: TicketLine = { kind: "service", ref_id: l.ref_id!, quantity: 1, staff_id: l.staff_id };
+    const supplements = slip.lines.filter((x) => x.parent_line_id === l.id).map((x): TicketSupplement => (x.kind === "libre"
+      ? { kind: "libre", ref_id: null, quantity: 1, label: x.label_fr, price: x.libre_price ?? 0 }
+      : { kind: x.kind, ref_id: x.ref_id, quantity: x.quantity }));
+    return supplements.length ? { ...line, supplements } : line;
+  });
+  return { ...emptyTicket(requestId), client_id: slip.client_id, lines, slip_id: slip.id };
+}
+
+/**
+ * Ce qui empêche d'émettre un bon de prestation depuis le ticket de comptoir, dans l'ordre où l'écran le dit :
+ * aucune prestation, cliente à choisir, praticienne manquante sur une prestation, produit seul au ticket ; `null` : le bon peut partir.
+ */
+export function slipProblem(t: Ticket): "prestation" | "cliente" | "praticienne" | "produit" | null {
+  const services = t.lines.filter((l) => l.kind === "service");
+  if (services.length === 0) return "prestation";
+  if (t.client_id === null) return "cliente";
+  if (services.some((l) => l.staff_id === null)) return "praticienne";
+  if (t.lines.some((l) => l.kind === "product")) return "produit";
+  return null;
+}
+
+/** Corps de `POST /api/cash/slips` au comptoir : la cliente et les lignes du ticket, comme pour une vente. */
+export function slipBody(t: Ticket, requestId: string) {
+  return { request_id: requestId, client_id: t.client_id, lines: saleLines(t) };
+}
+
+/**
  * Ouverture de l'écran pour un rendez-vous : ticket vide, pré-remplissage ;
  * ticket de ce rendez-vous, on le garde ; ticket d'autre chose en cours, on
  * le garde et l'écran propose de le remplacer (rien ne se perd sans le dire).
@@ -334,6 +369,8 @@ export function saleBody(t: Ticket) {
     tip: t.tip,
     // V1-78 : l'acompte choisi au comptoir ; un rendez-vous déduit le sien côté serveur.
     ...(t.appointment_id === null && typeof t.deposit_id === "number" ? { deposit_id: t.deposit_id } : {}),
+    // Bon de prestation de comptoir soldé par cette vente ; celui d'un rendez-vous se solde côté serveur.
+    ...(t.appointment_id === null && typeof t.slip_id === "number" ? { slip_id: t.slip_id } : {}),
   };
 }
 

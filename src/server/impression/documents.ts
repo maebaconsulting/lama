@@ -8,6 +8,7 @@
  */
 import { depositTicket } from "../caisse/acompte-routes.ts";
 import { readDeposit } from "../caisse/acompte.ts";
+import { readSlip, slipNumber, slipRows } from "../caisse/bon.ts";
 import { closingRows, readClosing } from "../caisse/cloture.ts";
 import { closingIdentity } from "../caisse/cloture-routes.ts";
 import { invoiceTicket, readInvoice } from "../caisse/routes.ts";
@@ -20,15 +21,17 @@ import { ticketBytes } from "./escpos.ts";
 import { unpackPrintImage, type PrintImage } from "./image-logo.ts";
 import { exclusive, sendToPrinter, type PrintFailure } from "./imprimante.ts";
 
-export type PrintKind = "invoice" | "credit" | "deposit" | "closing";
-export const PRINT_KINDS: readonly PrintKind[] = ["invoice", "credit", "deposit", "closing"];
+export type PrintKind = "invoice" | "credit" | "deposit" | "closing" | "slip";
+export const PRINT_KINDS: readonly PrintKind[] = ["invoice", "credit", "deposit", "closing", "slip"];
+/** Documents comptés (original puis duplicata) ; la clôture et le bon de prestation sont internes. */
+export type CountedKind = Exclude<PrintKind, "closing" | "slip">;
 
 export type DocumentPrint =
   | { ok: true; number: string; duplicate: boolean }
   | { ok: false; reason: PrintFailure | "introuvable" };
 
 /** Document à imprimer, son numéro, sa table et son compteur ; `null` s'il n'existe pas ou n'est pas de ce type. */
-async function load(storage: StorageBinding, doc: { kind: Exclude<PrintKind, "closing">; id: number }): Promise<{ ticket: TicketDocument; table: "invoices" | "deposits"; count: number } | null> {
+async function load(storage: StorageBinding, doc: { kind: CountedKind; id: number }): Promise<{ ticket: TicketDocument; table: "invoices" | "deposits"; count: number } | null> {
   if (doc.kind === "deposit") {
     const deposit = storage.transaction!((db) => readDeposit(db, doc.id));
     if (!deposit) return null;
@@ -57,7 +60,7 @@ export async function paperLogo(): Promise<PrintImage | null> {
 }
 
 /** Imprime le document sur l'imprimante de `address` ; ne lève jamais pour une panne d'imprimante. */
-export function printDocument(storage: StorageBinding, doc: { kind: Exclude<PrintKind, "closing">; id: number }, address: string): Promise<DocumentPrint> {
+export function printDocument(storage: StorageBinding, doc: { kind: CountedKind; id: number }, address: string): Promise<DocumentPrint> {
   return exclusive(async () => {
     const found = await load(storage, doc);
     if (!found) return { ok: false, reason: "introuvable" } as const;
@@ -85,5 +88,18 @@ export function printClosing(storage: StorageBinding, id: number, address: strin
     const sent = await sendToPrinter(address, bytes, { checkStatus: true });
     if (!sent.ok) return sent;
     return { ok: true, number: `${closing.day} n°\u00a0${closing.seq}`, duplicate: false } as const;
+  });
+}
+
+/** Imprime le bon de prestation `id` dans la langue `lang` de l'écran. Document interne : rien n'est compté. */
+export function printSlip(storage: StorageBinding, id: number, address: string, lang: Lang): Promise<DocumentPrint> {
+  return exclusive(async () => {
+    const slip = storage.transaction!((db) => readSlip(db, id));
+    if (!slip) return { ok: false, reason: "introuvable" } as const;
+    const logo = await paperLogo();
+    const bytes = ticketBytes(slipRows(slip, await closingIdentity(), lang, { logo: logo !== null }), { logo });
+    const sent = await sendToPrinter(address, bytes, { checkStatus: true });
+    if (!sent.ok) return sent;
+    return { ok: true, number: slipNumber(slip), duplicate: false } as const;
   });
 }

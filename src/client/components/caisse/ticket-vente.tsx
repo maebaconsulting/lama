@@ -40,7 +40,11 @@ function Total({ libelle, montant, moins = false }: { libelle: string; montant: 
  * TVA », total, pourboire hors facture (puis « À payer », total et pourboire,
  * en grand à la place du total), puis « Encaisser <montant> ».
  */
-export function TicketVente({ ticket, lines, catalog, totals, deposit = null, depositExceeds = false, depositOtherClient = false, counterDeposit = null, settings, appointment, clients, staff, onChange, onCharge, onBack }: {
+export function TicketVente({ ticket, lines, catalog, totals, deposit = null, depositExceeds = false, depositOtherClient = false, counterDeposit = null, settings, appointment, clients, staff, bon = null, slipRequired = false, onChange, onCharge, onBack }: {
+  /** Bons de prestation au comptoir (option active) : ce qui empêche d'émettre le bon, l'envoi en cours, le refus du serveur ; `null` : pas de bouton. */
+  bon?: { problem: "prestation" | "cliente" | "praticienne" | "produit" | null; sending: boolean; error: string | null; onEmit: () => void } | null;
+  /** Bon obligatoire et aucun bon pour ce ticket : « Encaisser » est gelé, la raison est dite. */
+  slipRequired?: boolean;
   ticket: Ticket;
   lines: PricedLine[];
   /** Catalogue chargé : suppléments possibles d'une prestation et stock de leurs produits (spec du 18/10/2026 § 3.4). */
@@ -252,9 +256,26 @@ export function TicketVente({ ticket, lines, catalog, totals, deposit = null, de
       </div>
 
       <div className="shrink-0 border-t border-filet bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-4">
+        {/* Bon obligatoire : la raison est dite ici, avant que le serveur ne refuse la vente. */}
+        {slipRequired && <p role="status" className="mb-2 text-sm text-encre-rouge">{t("bons.obligatoire")}</p>}
+        {slipRequired ? (
+          <Button className="h-16 w-full text-base" disabled>
+            <span>{encaisser[0]}<span className="chiffres text-lg">{encaisser[1]}</span>{encaisser[2]}</span>
+          </Button>
+        ) : (
         <Button className="h-16 w-full text-base" disabled={blocked} onClick={onCharge}>
           <span>{encaisser[0]}<span className="chiffres text-lg">{encaisser[1]}</span>{encaisser[2]}</span>
         </Button>
+        )}
+        {bon && lines.length > 0 && (
+          <div className="mt-2 space-y-2">
+            <Button variant="outline" className="min-h-12 w-full" disabled={bon.problem !== null || bon.sending || lines.some((l) => l.missing)} onClick={bon.onEmit}>
+              {bon.sending ? t("bons.emission") : t("bons.emettre")}
+            </Button>
+            {bon.problem !== null && <p className="text-sm text-muted-foreground">{t(`bons.manque_${bon.problem}`)}</p>}
+            {bon.error && <p role="alert" className="rounded-sm border border-encre-rouge p-3 text-sm text-encre-rouge">{bon.error}</p>}
+          </div>
+        )}
       </div>
 
       {supplementDe !== null && lines[supplementDe] && (

@@ -17,7 +17,7 @@ import { getSetting } from "../settings.ts";
 import type { StorageBinding } from "../storage.ts";
 import { OPEN_DRAWER, ticketBytes } from "./escpos.ts";
 import { exclusive, sendToPrinter, type PrintFailure } from "./imprimante.ts";
-import { PRINT_KINDS, paperLogo, printClosing, printDocument, type PrintKind } from "./documents.ts";
+import { PRINT_KINDS, paperLogo, printClosing, printDocument, printSlip, type CountedKind, type PrintKind } from "./documents.ts";
 import { marquerFormation } from "../formation/marque.ts";
 
 const storage = (c: Context) => c.env.STORAGE as StorageBinding;
@@ -40,11 +40,25 @@ function failure(c: Context, reason: PrintFailure | "non_reglee") {
  * true`) : `{ printed: true }`, ou `{ print_error }` avec la raison traduite.
  * Jamais d'exception : le document est déjà enregistré.
  */
-export async function printAfterIssue(c: Context, doc: { kind: Exclude<PrintKind, "closing">; id: number }): Promise<{ printed: true } | { print_error: string }> {
+export async function printAfterIssue(c: Context, doc: { kind: CountedKind; id: number }): Promise<{ printed: true } | { print_error: string }> {
   const address = await printerAddress();
   if (!address) return { print_error: msg(c, "impression.non_reglee") };
   try {
     const result = await printDocument(storage(c), doc, address);
+    if (result.ok) return { printed: true };
+    return { print_error: msg(c, result.reason === "introuvable" ? "impression.injoignable" : FAILURES[result.reason]) };
+  } catch (error) {
+    console.error("Impression\u00a0:", error instanceof Error ? error.message : error);
+    return { print_error: msg(c, "impression.injoignable") };
+  }
+}
+
+/** Impression demandée à l'émission d'un bon de prestation (`print: true`) : même réponse que `printAfterIssue`, jamais d'exception. */
+export async function printAfterSlip(c: Context, id: number): Promise<{ printed: true } | { print_error: string }> {
+  const address = await printerAddress();
+  if (!address) return { print_error: msg(c, "impression.non_reglee") };
+  try {
+    const result = await printSlip(storage(c), id, address, requestLang(c));
     if (result.ok) return { printed: true };
     return { print_error: msg(c, result.reason === "introuvable" ? "impression.injoignable" : FAILURES[result.reason]) };
   } catch (error) {
@@ -73,7 +87,7 @@ export function mountPrintRoutes(app: OpenAPIHono<any>): void {
     const { kind, id } = (await c.req.json().catch(() => ({}))) as { kind?: unknown; id?: unknown };
     if (!PRINT_KINDS.includes(kind as PrintKind) || !Number.isInteger(id)) return c.json({ error: msg(c, "impression.document_type") }, 400);
     const account = currentAccount(c);
-    const notFound = kind === "deposit" ? "acompte.introuvable" : kind === "closing" ? "cloture.introuvable" : "facture.introuvable";
+    const notFound = kind === "deposit" ? "acompte.introuvable" : kind === "closing" ? "cloture.introuvable" : kind === "slip" ? "bon.introuvable" : "facture.introuvable";
     // La praticienne (encaissement par la praticienne activé) : les factures de ses propres rendez-vous seulement,
     // jamais une clôture (gérante et réception, comme son PDF).
     if (account.role === "practitioner" && (kind !== "invoice" || !(await mayReadInvoice(c, id as number)))) return c.json({ error: msg(c, notFound) }, 404);
@@ -82,7 +96,9 @@ export function mountPrintRoutes(app: OpenAPIHono<any>): void {
     const now = nowOf(c);
     const result = kind === "closing"
       ? await printClosing(storage(c), id as number, address, requestLang(c))
-      : await printDocument(storage(c), { kind: kind as Exclude<PrintKind, "closing">, id: id as number }, address);
+      : kind === "slip"
+        ? await printSlip(storage(c), id as number, address, requestLang(c))
+        : await printDocument(storage(c), { kind: kind as CountedKind, id: id as number }, address);
     if (!result.ok) return result.reason === "introuvable" ? c.json({ error: msg(c, notFound) }, 404) : failure(c, result.reason);
     if (result.duplicate) await logAudit({ accountId: account.id, action: "impression.duplicata", target: result.number, ip: clientIp(c), now });
     return c.json({ ok: true, duplicate: result.duplicate });

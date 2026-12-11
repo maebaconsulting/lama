@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import type { AppointmentStatus } from "../types";
 import { PayeBadge, StatusBadge } from "./status-badge";
 import { AcompteRdv } from "./caisse/acompte-rdv";
+import { BonRdv } from "./caisse/bons";
 import { BoutonsTicket } from "./caisse/boutons-ticket";
 import { RescheduleAppointment } from "./reschedule-appointment";
 import { ConfirmerSuppression } from "./confirmer-suppression";
@@ -257,6 +258,8 @@ export function AppointmentDetail() {
       </div>
 
       {/* Acomptes (vague 3b) : gérante et réception seulement, la praticienne ne lit rien de la caisse (décision 18 de la vague 3a). */}
+      {/* Bon de prestation du rendez-vous (option de la caisse) : avant l'acompte, pour la gérante et la réception. */}
+      {canSell(account.role) && <BonRdv key={`bon-${apt.id}`} apt={apt} />}
       {canSell(account.role) && <AcompteRdv key={`acompte-${apt.id}`} apt={apt} />}
 
       <dl className="grid gap-4 border-t border-filet pt-4 @md:grid-cols-2">

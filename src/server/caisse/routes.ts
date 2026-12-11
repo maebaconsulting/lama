@@ -35,6 +35,7 @@ export async function readSaleSettings(): Promise<SaleSettings> {
     tips: await getSetting<boolean>("caisse.pourboires"),
     methods: await getSetting<PaymentMethod[]>("caisse.moyens"),
     loyalty: await readLoyaltySettings(),
+    slipsRequired: (await getSetting<boolean>("caisse.bons")) && (await getSetting<boolean>("caisse.bons_obligatoires")),
   };
 }
 
@@ -214,6 +215,8 @@ function practitionerRefusal(c: Context, req: SaleRequest): Response | null {
   if (account.role !== "practitioner") return null;
   if (req.appointment_id === null || account.staff_id === null) return c.json({ error: msg(c, "vente.praticienne_rdv") }, 403);
   if (req.discount || req.reward_points != null) return c.json({ error: msg(c, "vente.praticienne_remise") }, 403);
+  // La praticienne ne nomme jamais un bon : celui de son rendez-vous se solde sans être désigné.
+  if (req.slip_id != null) return c.json({ error: msg(c, "bon.introuvable") }, 403);
   return null;
 }
 
@@ -238,6 +241,11 @@ export function mountCaisseRoutes(app: OpenAPIHono<any>): void {
       deposits: !practitioner && (await getSetting<boolean>("caisse.acomptes")),
       // Impression directe : case « Imprimer le ticket » et bouton « Imprimer » vers l'imprimante réseau. L'adresse reste à la gérante.
       printer: (await getSetting<string>("caisse.imprimante")).trim() !== "",
+      // Bons de prestation : boutons « Émettre le bon » et liste de la caisse du jour ; la praticienne n'en émet pas,
+      // elle apprend seulement si le bon est obligatoire (son encaissement serait refusé sans lui).
+      slips: !practitioner && (await getSetting<boolean>("caisse.bons")),
+      slips_required: s.slipsRequired === true,
+      slips_cancel_reception: await getSetting<boolean>("caisse.bons_annulation_reception"),
       // Fidélité (mini CRM § 2) : paliers proposés à la caisse ; la praticienne n'applique jamais de récompense.
       loyalty: practitioner ? { active: false, tiers: [] } : { active: s.loyalty?.active ?? false, tiers: s.loyalty?.tiers ?? [] },
     });

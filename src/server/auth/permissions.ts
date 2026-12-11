@@ -79,6 +79,10 @@ const RULES: Rule[] = [
   // Clôture de caisse (§ 6.3) : caisse du jour, clôture et son ticket.
   { methods: ["GET"], path: /^\/api\/cash\/(day|closings\/\d+\/pdf)$/, roles: FRONT },
   { methods: ["POST"], path: /^\/api\/cash\/closings$/, roles: FRONT },
+  // Bons de prestation : émission, lecture, bon imprimable et annulation à la gérante et à la réception ;
+  // la route refuse l'émission tant que l'option est inactive, et l'annulation à la réception sauf réglage.
+  { methods: ["GET"], path: /^\/api\/cash\/slips(\/\d+(\/pdf)?)?$/, roles: FRONT },
+  { methods: ["POST"], path: /^\/api\/cash\/slips(\/\d+\/cancel)?$/, roles: FRONT },
   // Acomptes (§ 6.2) : la route refuse tant que la gérante ne les a pas activés ; « Rembourser » et « Garder » à la gérante.
   { methods: ["GET"], path: /^\/api\/deposits(\/\d+(\/pdf)?)?$/, roles: FRONT },
   { methods: ["POST"], path: /^\/api\/deposits(\/\d+\/settle)?$/, roles: FRONT },

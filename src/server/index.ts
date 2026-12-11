@@ -42,6 +42,7 @@ import { mountImportRoutes } from "./import/routes.ts";
 import { IMPORT_MAX_OCTETS } from "../shared/import.ts";
 import { loyaltySummary, readLoyaltySettings } from "./crm/fidelite.ts";
 import { mountClotureRoutes } from "./caisse/cloture-routes.ts";
+import { mountBonRoutes } from "./caisse/bon-routes.ts";
 import { mountAcompteRoutes } from "./caisse/acompte-routes.ts";
 import { mountWhatsappRoutes } from "./whatsapp/routes.ts";
 import { mountSmsRoutes } from "./sms/routes.ts";
@@ -177,6 +178,7 @@ mountSupplementRoutes(app);
 mountLoyaltyRoutes(app);
 mountImportRoutes(app);
 mountClotureRoutes(app);
+mountBonRoutes(app);
 mountAcompteRoutes(app);
 mountWhatsappRoutes(app);
 mountSmsRoutes(app);
@@ -1034,6 +1036,10 @@ app.openapi(deleteAppointment, async (c) => {
   if (await exists("SELECT COUNT(*) as count FROM deposits WHERE appointment_id = ?", id)) {
     return c.json({ error: msg(c, "suppression.rdv_acompte") }, 409);
   }
+  // Un bon de prestation le cite : même règle, le rendez-vous s'annule et le bon s'annule avec son motif.
+  if (await exists("SELECT COUNT(*) as count FROM service_slips WHERE appointment_id = ?", id)) {
+    return c.json({ error: msg(c, "suppression.rdv_bon") }, 409);
+  }
   const apt = await get<{ identifier: string }>("SELECT identifier FROM appointments WHERE id = ?", [id]);
   await run("DELETE FROM appointments WHERE id = ?", [id]);
   if (apt) await journal(c, { action: "rdv.suppression", target: apt.identifier });
@@ -1353,6 +1359,9 @@ app.openapi(deleteClient, async (c) => {
   // Ses factures la citent (vente de comptoir sans rendez-vous comprise) : sa fiche est gardée (sous-projet 5 § 3.3).
   if (await exists("SELECT COUNT(*) as count FROM invoices WHERE client_id = ?", id)) {
     return c.json({ error: msg(c, "suppression.cliente_facturee") }, 409);
+  }
+  if (await exists("SELECT COUNT(*) as count FROM service_slips WHERE client_id = ?", id)) {
+    return c.json({ error: msg(c, "suppression.cliente_bon") }, 409);
   }
   const client = await get<{ name: string }>("SELECT name FROM clients WHERE id = ?", [id]);
   await run("DELETE FROM clients WHERE id = ?", [id]);

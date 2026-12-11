@@ -42,6 +42,11 @@ export function depositSource(deposit: { id: number; number: string }): TicketSo
   return { path: `/api/deposits/${deposit.id}/pdf`, fileName: pdfFileName(deposit.number) };
 }
 
+/** Bon de prestation : `bon-2026-09-28-3.pdf`. */
+export function slipSource(slip: { id: number; day: string; seq: number }): TicketSource {
+  return { path: `/api/cash/slips/${slip.id}/pdf`, fileName: `bon-${slip.day}-${slip.seq}.pdf` };
+}
+
 /** Ticket d'une clôture de caisse (§ 6.3) : `cloture-2026-09-28-1.pdf`. */
 export function closingSource(closing: { id: number; day: string; seq: number }): TicketSource {
   return { path: `/api/cash/closings/${closing.id}/pdf`, fileName: `cloture-${closing.day}-${closing.seq}.pdf` };

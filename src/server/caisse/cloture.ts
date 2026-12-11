@@ -15,6 +15,7 @@ import { CLOSING_WINDOW_DAYS, PAYMENT_METHODS, dayBounds, doualaDay, type Paymen
 import { formatMontantDocument } from "../../shared/montants.ts";
 import { calendarDate, methodText, printable, ticketTime, type TicketRow, type TicketStyle } from "./ticket.ts";
 import { SaleError } from "./vente.ts";
+import { daySlips, slipsSummary, type Slip, type SlipsSummary } from "./bon.ts";
 import { marquerFormation } from "../formation/marque.ts";
 
 export interface MethodTotal {
@@ -41,6 +42,8 @@ export interface ClosingSummary {
   tips: { staff_id: number; staff_name: string; amount: number }[];
   /** Espèces nettes : ce que le tiroir doit contenir de plus qu'à l'ouverture de la période. */
   cash_expected: number;
+  /** Bons de prestation du jour à l'instant de la clôture (émis, encaissés, annulés, en attente) ; absent d'une journée sans bon. */
+  slips?: SlipsSummary;
 }
 
 interface PeriodRows {
@@ -154,6 +157,8 @@ export interface DayReport {
   /** Période encore ouverte : depuis la dernière clôture du jour, ou tout le jour s'il n'y en a pas. */
   open: { period_start: number; count: number; summary: ClosingSummary };
   documents: DayDocument[];
+  /** Bons de prestation émis ce jour, dans l'ordre de leur numéro (vide si l'option n'a jamais servi ce jour). */
+  slips: Slip[];
 }
 
 type Row = Record<string, unknown>;
@@ -216,6 +221,7 @@ export function dayReport(db: Database, day: string, now: number): DayReport {
     // `count` : documents et mouvements d'acompte pas encore clôturés (« Après clôture », clôture possible).
     open: { period_start: periodStart, count: documents.filter((d) => d.closing_id === null).length + rows.deposits.length, summary: summarize(rows) },
     documents,
+    slips: daySlips(db, day),
   };
 }
 
@@ -271,7 +277,8 @@ export function closeTill(db: Database, req: ClosingRequest, ctx: { now: number;
   const lastPaymentId = Number((db.prepare("SELECT MAX(id) AS max FROM payments").get() as Row).max ?? 0);
   const rows = periodRows(db, req.day, from, { invoice: lastInvoiceId, payment: lastPaymentId });
   if (last && rows.documents.length === 0 && rows.deposits.length === 0) throw new SaleError(409, "cloture.rien");
-  const summary = summarize(rows);
+  const slips = slipsSummary(db, req.day);
+  const summary: ClosingSummary = { ...summarize(rows), ...(slips ? { slips } : {}) };
   const info = db.prepare(
     `INSERT INTO cash_closings (day, seq, closed_at, period_start, last_invoice_id, last_payment_id, account_id, expected, cash_expected, cash_counted, difference, note, request_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -338,6 +345,16 @@ export function closingRows(closing: ClosingRecord, identity: { nom?: unknown; a
     rows.push({ type: "rule" });
     text(t("ticket.pourboires_dus"), "detail");
     for (const tip of s.tips) pair(tip.staff_name, money(tip.amount));
+  }
+  // Bons de prestation du jour face aux encaissements : nombres, puis chaque bon resté en attente avec sa cliente.
+  if (s.slips) {
+    rows.push({ type: "rule" });
+    text(t("ticket.bons"), "detail");
+    pair(t("ticket.bons_emis"), String(s.slips.issued));
+    pair(t("ticket.bons_encaisses"), String(s.slips.invoiced));
+    pair(t("ticket.bons_annules"), String(s.slips.cancelled));
+    pair(t("ticket.bons_attente"), String(s.slips.open.length), s.slips.open.length > 0 ? "total" : "corps");
+    for (const o of s.slips.open) text(t("ticket.bon_attente_ligne", { numero: o.seq, cliente: o.client_name }), "detail");
   }
   rows.push({ type: "rule" });
   if (logoAlone) text(name, "mention", "center");

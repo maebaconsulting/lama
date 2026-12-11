@@ -5,7 +5,7 @@
  */
 import type { Key } from "../i18n/translate.ts";
 
-export type PrintKind = "invoice" | "credit" | "deposit" | "closing";
+export type PrintKind = "invoice" | "credit" | "deposit" | "closing" | "slip";
 
 /** Ce que le serveur ajoute au document émis avec `print: true`. */
 export interface PrintOutcome {

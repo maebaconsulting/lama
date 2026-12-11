@@ -50,7 +50,7 @@ export function outboxType(kind: string, lang: Lang): string {
 const AUDIT_ACTIONS = [
   "installation", "connexion", "connexion.poste", "connexion.echec", "connexion.blocage", "deconnexion", "confirmation",
   "compte.creation", "compte.modification", "compte.deblocage", "compte.secret", "poste.declaration", "poste.revocation",
-  "reglage", "reglage.devise", "envoi.relance", "sauvegarde", "restauration", "facture.emise", "facture.remise_plafond", "avoir.emis", "caisse.cloture", "acompte.encaisse", "acompte.rembourse", "acompte.garde",
+  "reglage", "reglage.devise", "envoi.relance", "sauvegarde", "restauration", "facture.emise", "facture.remise_plafond", "avoir.emis", "caisse.cloture", "bon.emis", "bon.annule", "acompte.encaisse", "acompte.rembourse", "acompte.garde",
   "whatsapp.session", "whatsapp.manuel", "whatsapp.libre", "whatsapp.document", "whatsapp.produit", "whatsapp.meta_essai", "whatsapp.meta_verification", "campagne.envoyee", "impression.duplicata", "tiroir.ouverture",
   "sms.essai", "cliente.canal_sms", "logo.depot", "logo.retrait",
   "produit.photo_depot", "produit.photo_retrait", "fidelite.correction", "rdv.transfert",
@@ -100,6 +100,9 @@ const AUDIT_TARGET_KEYS: Record<string, Key> = {
   "caisse.acomptes": "journal.cible.acomptes",
   "caisse.avoirs_reception": "journal.cible.avoirs_reception",
   "caisse.encaissement_praticienne": "journal.cible.encaissement_praticienne",
+  "caisse.bons": "journal.cible.bons",
+  "caisse.bons_obligatoires": "journal.cible.bons_obligatoires",
+  "caisse.bons_annulation_reception": "journal.cible.bons_annulation_reception",
   "caisse.moyens": "journal.cible.moyens",
   "caisse.imprimante": "journal.cible.imprimante",
   "caisse.mentions_fr": "journal.cible.mentions_fr",

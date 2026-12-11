@@ -198,7 +198,7 @@ test("réglages de la caisse : défauts de la spec, lus à l'émission et figés
   const g = await ctx.as("manager");
   const r = await ctx.as("reception");
   const { product } = await catalogue(g);
-  assert.deepEqual((await r("GET", "/api/sales/settings")).body, { vat_active: true, vat_rate: 19.25, discounts: true, discount_cap: 10, tips: true, methods: ["cash", "card", "orange_money", "momo"], practitioner_checkout: false, avoirs_reception: false, deposits: false, printer: false, loyalty: { active: false, tiers: [{ points: 100, montant: 5000 }, { points: 250, montant: 15000 }] } });
+  assert.deepEqual((await r("GET", "/api/sales/settings")).body, { vat_active: true, vat_rate: 19.25, discounts: true, discount_cap: 10, tips: true, methods: ["cash", "card", "orange_money", "momo"], practitioner_checkout: false, avoirs_reception: false, deposits: false, printer: false, slips: false, slips_required: false, slips_cancel_reception: false, loyalty: { active: false, tiers: [{ points: 100, montant: 5000 }, { points: 250, montant: 15000 }] } });
   const first = (await r("POST", "/api/sales", { request_id: "tva-active-1", lines: [{ kind: "product", ref_id: product, quantity: 1 }], payments: [{ method: "card", amount: 35000 }] })).body.invoice;
   assert.equal((await g("PUT", "/api/settings/caisse.tva_active", { value: false })).status, 200);
   assert.equal((await g("PUT", "/api/settings/caisse.moyens", { value: ["cash"] })).status, 200);

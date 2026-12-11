@@ -17,6 +17,7 @@ import {
 import { entierMineur } from "../../shared/montants.ts";
 import { libreProblem } from "../../shared/supplements.ts";
 import { applyDeposit, counterDeposit, heldDeposit } from "./acompte.ts";
+import { settleSlips } from "./bon.ts";
 import { invoicePrefixForIssue } from "./prefixe.ts";
 import { loyaltyBalance, recordSaleLoyalty, type LoyaltySettings } from "../crm/fidelite.ts";
 import { dernierDocument, heureRecule, instantDouala } from "../heure/garde.ts";
@@ -43,6 +44,8 @@ export interface SaleSettings {
   methods: PaymentMethod[];
   /** Fidélité (mini CRM § 2) : absente, elle est inactive. */
   loyalty?: LoyaltySettings;
+  /** Bons de prestation actifs et obligatoires (`caisse.bons`, `caisse.bons_obligatoires`) : une prestation ne s'encaisse qu'avec son bon. */
+  slipsRequired?: boolean;
 }
 
 export interface SaleLineRequest {
@@ -65,6 +68,8 @@ export interface SaleRequest {
   appointment_id: number | null;
   /** Acompte à déduire d'une vente au comptoir de produits seuls (V1-78) ; jamais avec un rendez-vous, qui déduit le sien. */
   deposit_id?: number | null;
+  /** Bon de prestation soldé par cette vente (vente partie d'un bon de comptoir) ; celui d'un rendez-vous se solde sans être nommé. */
+  slip_id?: number | null;
   lines: SaleLineRequest[];
   discount: { kind: DiscountKind; value: number; reason: DiscountReason; note: string } | null;
   /**
@@ -143,6 +148,10 @@ export function parseSaleRequest(input: unknown): SaleRequest {
   if (deposit_id === undefined) throw invalid("acompte.introuvable");
   // V1-78 : un rendez-vous déduit son propre acompte ; au comptoir, seulement une vente de produits.
   if (deposit_id !== null && (appointment_id !== null || lines.some((l) => l.kind !== "product"))) throw invalid("vente.acompte_comptoir");
+  const slip_id = optionalId(body.slip_id);
+  if (slip_id === undefined) throw invalid("bon.introuvable");
+  // Un bon ne se nomme qu'au comptoir : le rendez-vous solde le sien, jamais celui d'une autre vente (comme `deposit_id`).
+  if (slip_id !== null && appointment_id !== null) throw invalid("bon.autre_rdv");
   let discount: SaleRequest["discount"] = null;
   let reward_points: number | null = null;
   if (body.discount !== null && typeof body.discount === "object" && "reward_points" in body.discount) {
@@ -178,7 +187,7 @@ export function parseSaleRequest(input: unknown): SaleRequest {
     if (given !== null && (p.method !== "cash" || !isCount(given) || given < (p.amount as number))) throw invalid("vente.versement_invalide");
     return { method: p.method as PaymentMethod, amount: p.amount as number, reference, cash_given: given as number | null };
   });
-  return { request_id: body.request_id, client_id, appointment_id, deposit_id, lines, discount, reward_points, tip, payments };
+  return { request_id: body.request_id, client_id, appointment_id, deposit_id, slip_id, lines, discount, reward_points, tip, payments };
 }
 
 type Row = Record<string, unknown>;
@@ -444,6 +453,13 @@ export function issueSale(db: Database, req: SaleRequest, ctx: IssueContext): { 
   for (const p of payments) addPayment.run(id, p.method, p.amount, p.reference, p.cash_given, p.change_given);
   if (req.tip) db.prepare("INSERT INTO tips (invoice_id, staff_id, amount) VALUES (?, ?, ?)").run(id, req.tip.staff_id, req.tip.amount);
   if (deposit) applyDeposit(db, deposit.id, id, { now: ctx.now, accountId: ctx.accountId, requestId: req.request_id });
+  // Bons de prestation : le bon nommé et celui du rendez-vous passent à « encaissé » avec cette facture ; tout refus annule la vente.
+  settleSlips(
+    db,
+    { slipId: req.slip_id ?? null, appointmentId: req.appointment_id, clientId: req.client_id, services: priced.lines.filter((l) => l.kind === "service" && l.parent === null).map((l) => ({ ref_id: l.ref_id!, staff_id: l.staff_id, quantity: l.quantity })) },
+    id,
+    ctx.settings.slipsRequired === true,
+  );
   // Encaisser un rendez-vous le termine (§ 3.4).
   if (req.appointment_id !== null) {
     db.prepare("UPDATE appointments SET status = 'completed', updated_at = datetime('now') WHERE id = ? AND status <> 'completed'").run(req.appointment_id);

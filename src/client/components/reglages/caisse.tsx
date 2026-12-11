@@ -195,6 +195,14 @@ function CaisseGerante() {
           <Case id="caisse-acomptes" label={t("reglages_caisse.acomptes")} checked={form["caisse.acomptes"] === "oui"} onChange={flag("caisse.acomptes")} />
           <Case id="caisse-avoirs-reception" label={t("reglages_caisse.avoirs_reception")} hint={t("reglages_caisse.avoirs_reception_aide")} checked={form["caisse.avoirs_reception"] === "oui"} onChange={flag("caisse.avoirs_reception")} />
           <Case id="caisse-encaissement-praticienne" label={t("reglages_caisse.encaissement_praticienne")} hint={t("reglages_caisse.encaissement_praticienne_aide")} checked={form["caisse.encaissement_praticienne"] === "oui"} onChange={flag("caisse.encaissement_praticienne")} />
+          <Case id="caisse-bons" label={t("reglages_caisse.bons")} hint={t("reglages_caisse.bons_aide")} checked={form["caisse.bons"] === "oui"} onChange={flag("caisse.bons")} />
+          {/* Les deux réglages des bons n'ont de sens qu'avec l'option : montrés seulement quand elle est cochée. */}
+          {form["caisse.bons"] === "oui" && (
+            <>
+              <Case id="caisse-bons-obligatoires" label={t("reglages_caisse.bons_obligatoires")} hint={t("reglages_caisse.bons_obligatoires_aide")} checked={form["caisse.bons_obligatoires"] === "oui"} onChange={flag("caisse.bons_obligatoires")} />
+              <Case id="caisse-bons-annulation-reception" label={t("reglages_caisse.bons_annulation_reception")} hint={t("reglages_caisse.bons_annulation_reception_aide")} checked={form["caisse.bons_annulation_reception"] === "oui"} onChange={flag("caisse.bons_annulation_reception")} />
+            </>
+          )}
         </Bloc>
         <Bloc titre={t("reglages_caisse.moyens")}>
           <div className="grid gap-x-6 sm:grid-cols-2">

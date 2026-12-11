@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/i18n/provider";
+import { pendingSlips } from "@/lib/bons";
 import { canClose, differenceOf, documentGroups, movedMethods, parseCounted, shiftDay, signedPrice } from "@/lib/caisse-jour";
 import { methodLabel } from "@/lib/caisse-texte";
 import type { CashClosing, CashDay, ClosingSummary, SaleSettings } from "@/lib/caisse-types";
@@ -18,6 +19,7 @@ import { newRequestId } from "@/lib/ticket";
 import { cn } from "@/lib/utils";
 import { EtatChargement, EtatErreur, Montant } from "../comptoir";
 import { BoutonsTicket } from "./boutons-ticket";
+import { SectionBons } from "./bons";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -114,6 +116,12 @@ function CarteCloture({ closing }: { closing: CashClosing }) {
         <div className="flex justify-between gap-3 font-medium"><dt>{t("caisse_jour.ecart")}</dt><dd>{ecart(closing.cash_expected, closing.cash_counted)}</dd></div>
         {/* Retouche P2 (critique du 1er octobre 2026) : préfixée de « Note : », à parité avec le ticket imprimé (ticket.note). */}
         {closing.note && <p className="break-words pt-1 text-muted-foreground">{t("caisse_jour.note_texte", { note: closing.note })}</p>}
+        {/* Bons de prestation du jour à l'instant de la clôture, comme sur son ticket. */}
+        {closing.summary.slips && (
+          <p className="pt-1 text-muted-foreground">
+            {t("bons.resume", { emis: closing.summary.slips.issued, encaisses: closing.summary.slips.invoiced, annules: closing.summary.slips.cancelled, attente: closing.summary.slips.open.length })}
+          </p>
+        )}
       </dl>
       <BoutonsTicket source={closingSource(closing)} direct={{ kind: "closing", id: closing.id }} />
     </article>
@@ -127,8 +135,9 @@ function CarteCloture({ closing }: { closing: CashClosing }) {
  * serveur recalcule les espèces attendues au moment de l'enregistrement.
  */
 function FormulaireCloture({ report, onClose, onDone }: { report: CashDay; onClose: () => void; onDone: () => void }) {
-  const { t, lang } = useI18n();
+  const { t, tn, lang } = useI18n();
   const ecart = useEcart();
+  const waitingSlips = pendingSlips(report.slips);
   const [requestId] = useState(() => newRequestId());
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
@@ -169,6 +178,7 @@ function FormulaireCloture({ report, onClose, onDone }: { report: CashDay; onClo
         <Label htmlFor="cloture-note">{t("caisse_jour.note")}</Label>
         <Textarea id="cloture-note" rows={2} maxLength={500} value={note} placeholder={t("caisse_jour.note_exemple")} onInput={(e: Event) => setNote((e.currentTarget as HTMLTextAreaElement).value)} />
       </div>
+      {waitingSlips > 0 && <p role="status" className="rounded-sm border border-filet p-3 text-sm">{tn("bons.cloture_attente", waitingSlips)}</p>}
       {error && <p role="alert" className="rounded-sm border border-encre-rouge p-3 text-sm text-encre-rouge">{error}</p>}
       <div className="grid gap-2">
         <Button className="h-16 text-base" disabled={value === null || sending} onClick={send}>{sending ? t("commun.enregistrement") : t("caisse_jour.enregistrer")}</Button>
@@ -225,6 +235,8 @@ export function CaisseJour() {
   const [day, setDay] = useState(clock.day);
   const [closing, setClosing] = useState(false);
   const report = useLoad(() => api<CashDay>("GET", `/api/cash/day?date=${day}`), ["invoices"]);
+  // Bons de prestation : section montrée si l'option est active, ou si le jour porte des bons (option désactivée depuis).
+  const saleSettings = useLoad(() => api<SaleSettings>("GET", "/api/sales/settings"), ["settings"]);
   // Autre jour choisi : la caisse de ce jour est demandée, le formulaire de clôture refermé.
   const shown = useRef(day);
   useEffect(() => {
@@ -265,6 +277,10 @@ export function CaisseJour() {
             )}
             {closing && <FormulaireCloture key={day} report={data} onClose={() => setClosing(false)} onDone={() => { setClosing(false); void report.reload(); }} />}
           </section>
+
+          {(saleSettings.data?.slips === true || (data.slips ?? []).length > 0) && (
+            <SectionBons slips={data.slips ?? []} settings={saleSettings.data} onChanged={() => void report.reload()} />
+          )}
 
           <section aria-labelledby="caisse-documents" className="space-y-3">
             <h2 id="caisse-documents" className="etiquette text-encre-grise">{t("caisse_jour.documents")}</h2>

@@ -7,14 +7,18 @@ import { useLoad } from "../../hooks/use-load";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/provider";
 import { chosenCounterDeposit, counterOffer, depositShare, heldDeposit, syncCounterDeposit } from "@/lib/acompte";
-import type { Deposit, Invoice, SaleSettings } from "@/lib/caisse-types";
+import { slipIdOf } from "@/lib/bons";
+import type { Deposit, Invoice, SaleSettings, Slip } from "@/lib/caisse-types";
 import { formatLongDate, formatPrice } from "@/lib/format";
 import { canChargeAppointment, canSell, homePath } from "@/lib/roles";
 import { pathFor } from "@/lib/routes";
-import { addItem, emptyTicket, fromAppointment, itemCount, keepIssued, keepPending, keepTicket, keptIssued, keptPending, keptTicket, openFor, priceTicket, type Ticket } from "@/lib/ticket";
+import type { PrintOutcome } from "@/lib/impression";
+import { addItem, emptyTicket, fromAppointment, fromSlip, isEmpty, itemCount, keepIssued, keepPending, keepTicket, keptIssued, keptPending, keptTicket, newRequestId, openFor, priceTicket, slipBody, slipProblem, type Ticket } from "@/lib/ticket";
 import { cn } from "@/lib/utils";
 import type { Appointment, Product } from "../../types";
 import { EtatChargement, EtatErreur, Montant } from "../comptoir";
+import { ApiError } from "../../api";
+import { BonEmis } from "./bons";
 import { Catalogue } from "./catalogue";
 import { Emise } from "./emise";
 import { Paiement } from "./paiement";
@@ -29,6 +33,9 @@ type Etape = "ticket" | "paiement" | "emise";
  * montant » en bas, qui ouvre le ticket. `appointmentId` (adresse
  * `/vente/12`) : encaissement d'un rendez-vous, ticket pré-rempli. Le ticket
  * est gardé sur l'appareil jusqu'à l'émission ou « Vider le ticket ».
+ * Bons de prestation (option de la caisse) : au comptoir, « Émettre le bon »
+ * envoie le ticket en bon au lieu de l'encaisser ; l'adresse `/vente/bon-12`
+ * ouvre le ticket pré-rempli par le bon n° 12, que la vente solde.
  */
 export function Vente({ appointmentId }: { appointmentId: string | null }) {
   const { services, staffLookup, clientLookup, navigate, reloadServices } = useApp();
@@ -38,6 +45,7 @@ export function Vente({ appointmentId }: { appointmentId: string | null }) {
   const { t, tn, lang } = useI18n();
   const clock = useDoualaClock();
   const aptId = appointmentId && /^[1-9]\d{0,9}$/.test(appointmentId) ? Number(appointmentId) : null;
+  const slipId = canSell(account.role) ? slipIdOf(appointmentId) : null;
   const settings = useLoad(() => api<SaleSettings>("GET", "/api/sales/settings"), ["settings"]);
   const products = useLoad(() => api<{ products: Product[] }>("GET", "/api/products?limit=1000"), ["products"]);
   const appointment = useLoad(
@@ -58,6 +66,18 @@ export function Vente({ appointmentId }: { appointmentId: string | null }) {
   // Refus 409 « total » (mineur 2 de la relecture finale) : montant dû renvoyé par le serveur, affiché
   // tout de suite ; effacé dès que le ticket change, pour ne jamais montrer un montant périmé.
   const [staleDue, setStaleDue] = useState<number | null>(null);
+  // Bon de prestation ouvert par l'adresse (`/vente/bon-12`), et bon en attente du rendez-vous encaissé (bon obligatoire).
+  const slip = useLoad(() => (slipId === null ? Promise.resolve(null) : api<{ slip: Slip }>("GET", `/api/cash/slips/${slipId}`).then((r) => r.slip)), ["invoices"]);
+  const aptSlips = useLoad(
+    () => (aptId === null || !canSell(account.role) ? Promise.resolve(null) : api<{ slips: Slip[] }>("GET", `/api/cash/slips?appointment_id=${aptId}`).then((r) => r.slips)),
+    ["invoices"],
+  );
+  // Bon émis depuis ce ticket : confirmation avec son numéro, jusqu'à « Nouveau ticket ».
+  const [slipIssued, setSlipIssued] = useState<{ slip: Slip; outcome: PrintOutcome } | null>(null);
+  const [slipSending, setSlipSending] = useState(false);
+  const [slipError, setSlipError] = useState<string | null>(null);
+  // Identifiant d'émission gardé tant que le ticket ne change pas : un renvoi après une réponse perdue ne crée pas deux bons.
+  const slipRequest = useRef<{ key: string; id: string } | null>(null);
 
   /** Toute modification passe par ici : le ticket reste gardé si l'on quitte l'écran. */
   const update = (next: Ticket) => { keepTicket(next, account.id); setTicket(next); setStaleDue(null); };
@@ -115,6 +135,32 @@ export function Vente({ appointmentId }: { appointmentId: string | null }) {
   useEffect(() => {
     if (blocked || notFound) navigate(homePath(account.role));
   }, [blocked, notFound]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Encaisser un bon de comptoir : ticket pré-rempli par le bon encore en attente, si aucun autre ticket n'est en cours.
+  const openSlip = slip.data && slip.data.status === "open" && slip.data.appointment_id === null ? slip.data : null;
+  const slipOpening = !openSlip || etape !== "ticket" || issued || pending ? "keep" : ticket.slip_id === openSlip.id ? "keep" : isEmpty(ticket) ? "prefill" : "conflict";
+  useEffect(() => {
+    if (openSlip && slipOpening === "prefill") update(fromSlip(openSlip, ticket.request_id));
+  }, [openSlip?.id, slipOpening]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** « Émettre le bon » : le ticket de comptoir part en bon de prestation, imprimé si une imprimante est réglée, puis le ticket est vidé. */
+  const emitSlip = async () => {
+    const body = slipBody(ticket, "");
+    const key = JSON.stringify([body.client_id, body.lines]);
+    if (slipRequest.current?.key !== key) slipRequest.current = { key, id: newRequestId() };
+    setSlipSending(true);
+    setSlipError(null);
+    try {
+      const done = await api<{ slip: Slip } & PrintOutcome>("POST", "/api/cash/slips", { ...body, request_id: slipRequest.current.id, ...(settings.data?.printer ? { print: true } : {}) });
+      slipRequest.current = null;
+      update(emptyTicket());
+      setSlipIssued({ slip: done.slip, outcome: { printed: done.printed, print_error: done.print_error } });
+    } catch (err) {
+      setSlipError(err instanceof ApiError ? err.message : t("erreur.reseau"));
+      void reloadServices();
+    } finally {
+      setSlipSending(false);
+    }
+  };
 
   // Mineur 2 (relecture finale) : attendus comme les réglages, jamais le prix plein avant de
   // savoir s'il y a un acompte à déduire (rendez-vous de gérante ou de réception seulement).
@@ -144,6 +190,26 @@ export function Vente({ appointmentId }: { appointmentId: string | null }) {
     );
   }
   if (waiting) return <EtatChargement />;
+  if (slipIssued) {
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <BonEmis
+          slip={slipIssued.slip}
+          outcome={slipIssued.outcome}
+          onNew={() => { setSlipIssued(null); setVue("catalogue"); }}
+          onHome={() => navigate(pathFor("dashboard", lang))}
+        />
+      </div>
+    );
+  }
+  // Bons de prestation au comptoir (gérante et réception, option active) ; jamais sur le ticket d'un rendez-vous.
+  const counterSale = canSell(account.role) && ticket.appointment_id === null;
+  const hasService = ticket.lines.some((l) => l.kind === "service");
+  const slipRequired = settings.data.slips_required === true && hasService
+    && (ticket.appointment_id === null ? ticket.slip_id == null : aptSlips.data !== null && aptSlips.data.length === 0);
+  const bon = counterSale && settings.data.slips === true && ticket.slip_id == null
+    ? { problem: slipProblem(ticket), sending: slipSending, error: slipError, onEmit: () => void emitSlip() }
+    : null;
 
   return (
     <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
@@ -171,6 +237,19 @@ export function Vente({ appointmentId }: { appointmentId: string | null }) {
                 <p role="status" className="rounded-sm border border-filet p-3 text-sm">
                   {apt.status === "cancelled" ? t("caisse.rdv_annule") : apt.invoice_number ? t("caisse.rdv_deja_paye", { numero: apt.invoice_number }) : t("caisse.rdv_deja_paye_court")}
                 </p>
+              )}
+              {slipId !== null && slip.data && !openSlip && (
+                <p role="status" className="rounded-sm border border-filet p-3 text-sm">{t("bons.deja_regle", { numero: slip.data.seq })}</p>
+              )}
+              {slipId !== null && slip.error && !slip.data && <EtatErreur message={slip.error} onRetry={slip.reload} />}
+              {openSlip && ticket.slip_id === openSlip.id && (
+                <p role="status" className="rounded-sm border border-filet p-3 text-sm">{t("bons.encaissement_du_bon", { numero: openSlip.seq })}</p>
+              )}
+              {slipOpening === "conflict" && openSlip && (
+                <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-filet p-3 text-sm">
+                  <p className="min-w-0">{t("caisse.autre_ticket", { cliente: openSlip.client_name ?? "" })}</p>
+                  <Button variant="outline" onClick={() => update(fromSlip(openSlip))}>{t("caisse.remplacer_ticket")}</Button>
+                </div>
               )}
               {ouverture === "conflict" && apt && (
                 <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-filet p-3 text-sm">
@@ -213,6 +292,8 @@ export function Vente({ appointmentId }: { appointmentId: string | null }) {
               clients={clientLookup}
               staff={staffLookup}
               onChange={update}
+              bon={bon}
+              slipRequired={slipRequired}
               onCharge={() => setEtape("paiement")}
               onBack={() => setVue("catalogue")}
             />

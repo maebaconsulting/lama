@@ -188,6 +188,11 @@ export const SETTING_DEFS: Record<string, Def> = {
   "caisse.avoirs_reception": { roles: ["manager"], secret: false, default: false, validate: yesNo },
   // Encaissement par la praticienne (demande produit du 30/09/2026) : ses propres rendez-vous seulement.
   "caisse.encaissement_praticienne": { roles: ["manager"], secret: false, default: false, validate: yesNo },
+  // Bons de prestation : option désactivée par défaut. Actifs, l'accueil émet un bon par prestation ; « obligatoires », une
+  // prestation ne s'encaisse qu'avec son bon ; l'annulation d'un bon reste à la gérante, sauf si elle l'ouvre à la réception.
+  "caisse.bons": { roles: ["manager"], secret: false, default: false, validate: yesNo },
+  "caisse.bons_obligatoires": { roles: ["manager"], secret: false, default: false, validate: yesNo },
+  "caisse.bons_annulation_reception": { roles: ["manager"], secret: false, default: false, validate: yesNo },
   "caisse.moyens": {
     roles: ["manager"], secret: false, default: ["cash", "card", "orange_money", "momo"],
     validate: (v) => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length && v.every((m) => PAYMENT_METHODS.includes(m)) ? null : coded("reglage.moyens")),

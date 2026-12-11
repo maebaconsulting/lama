@@ -26,6 +26,48 @@ export interface SaleSettings {
   printer?: boolean;
   /** Fidélité (mini CRM § 2) : paliers de récompense ; absent ou `active` faux pour la praticienne. */
   loyalty?: { active: boolean; tiers: Tier[] };
+  /** Bons de prestation activés par la gérante ; jamais pour la praticienne. */
+  slips?: boolean;
+  /** Bon obligatoire : une prestation ne s'encaisse qu'avec son bon. */
+  slips_required?: boolean;
+  /** Annulation d'un bon ouverte à la réception par la gérante. */
+  slips_cancel_reception?: boolean;
+}
+
+export type SlipStatus = "open" | "invoiced" | "cancelled";
+
+/** Ligne d'un bon de prestation : une prestation, ou un supplément rattaché par `parent_line_id`. */
+export interface SlipLine {
+  id: number;
+  kind: "service" | "product" | "libre";
+  ref_id: number | null;
+  label_fr: string;
+  label_en: string;
+  quantity: number;
+  /** Prix saisi d'un supplément libre, reporté à l'encaissement. */
+  libre_price: number | null;
+  staff_id: number | null;
+  staff_name: string;
+  parent_line_id: number | null;
+}
+
+/** Bon de prestation (`GET /api/cash/slips`) : en attente, encaissé (facture) ou annulé (motif). */
+export interface Slip {
+  id: number;
+  day: string;
+  seq: number;
+  issued_at: number;
+  account_name: string | null;
+  client_id: number;
+  client_name: string | null;
+  appointment_id: number | null;
+  status: SlipStatus;
+  invoice_id: number | null;
+  invoice_number: string | null;
+  cancelled_at: number | null;
+  cancelled_by_name: string | null;
+  cancel_reason: string;
+  lines: SlipLine[];
 }
 
 export type DepositStatus = "held" | "applied" | "refunded" | "kept";
@@ -158,6 +200,8 @@ export interface ClosingSummary {
   deposits: { received: { count: number; total: number }; refunded: { count: number; total: number } };
   tips: { staff_id: number; staff_name: string; amount: number }[];
   cash_expected: number;
+  /** Bons de prestation du jour à l'instant de la clôture ; absent d'une journée sans bon. */
+  slips?: { issued: number; invoiced: number; cancelled: number; open: { seq: number; client_name: string }[] };
 }
 
 /** Clôture de caisse enregistrée. */
@@ -195,4 +239,6 @@ export interface CashDay {
   closings: CashClosing[];
   open: { period_start: number; count: number; summary: ClosingSummary };
   documents: DayDocument[];
+  /** Bons de prestation émis ce jour (absent d'un serveur plus ancien : lu comme vide). */
+  slips?: Slip[];
 }
