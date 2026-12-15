@@ -295,6 +295,10 @@ export const DICTIONARY = {
   "ticket.merci": { fr: "Merci de votre visite, à très bientôt", en: "Thank you for your visit, see you soon" },
   // Signature de lama en pied des documents (renommage lama, § 1) : discrète, en minuscules comme la marque.
   "ticket.propulse": { fr: "propulsé par lama", en: "powered by lama" },
+  // Carte de fidélité sur ticket (conception du 15/12/2026, § 4).
+  "ticket.carte_titre": { fr: "CARTE DE FIDÉLITÉ", en: "LOYALTY CARD" },
+  "ticket.carte_consigne": { fr: "Photographiez ce ticket et montrez-le à chaque visite pour gagner vos points.", en: "Take a photo of this receipt and show it at every visit to earn your points." },
+  "ticket.carte_date": { fr: "Imprimée le {date}", en: "Printed on {date}" },
   "ticket.bon": { fr: "BON DE PRESTATION", en: "SERVICE VOUCHER" },
   "ticket.bon_numero": { fr: "n°\u00a0{numero}", en: "no.\u00a0{numero}" },
   "ticket.bon_emis": { fr: "{date} à {heure}", en: "{date} at {heure}" },

@@ -88,13 +88,16 @@ export interface TicketDocument {
 }
 
 /** Styles des rangées ; `ticket-pdf.ts` leur donne police, corps et interligne. */
-export type TicketStyle = "nom" | "entete" | "titre" | "numero" | "corps" | "detail" | "total" | "mention" | "merci";
+/** `code` : code de la carte de fidélité, en gras, double hauteur et double largeur sur papier. */
+export type TicketStyle = "nom" | "entete" | "titre" | "numero" | "corps" | "detail" | "total" | "mention" | "merci" | "code";
 
 export type TicketRow =
   | { type: "text"; text: string; style: TicketStyle; align: "left" | "center" }
   | { type: "pair"; left: string; right: string; style: TicketStyle }
   | { type: "rule" }
-  | { type: "logo" };
+  | { type: "logo" }
+  /** QR code de la carte de fidélité : papier seulement, ignoré en PDF. */
+  | { type: "qr" };
 
 /**
  * Plages de caractères des polices embarquées (sous-ensemble « latin » de

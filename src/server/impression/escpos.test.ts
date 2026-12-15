@@ -113,3 +113,16 @@ test("ticket papier : rangées de fidélité de ticketRows, comme le PDF ; accen
   assert.match(s, /Points gagnés +\+20\n/);
   assert.match(s, /Solde fidélité +40 points\n/);
 });
+test("ticketBytes : rangée qr imprimée en raster GS v 0 avec options.qr, rien sans image ; code en gras double taille", () => {
+  const qr = { width: 8, height: 1, bits: Buffer.from([0x55]) };
+  const rows: TicketRow[] = [{ type: "qr" }, { type: "text", text: "482\u00a0915", style: "code", align: "center" }];
+  const bytes = [...ticketBytes(rows, { qr })];
+  const raster = [0x1d, 0x76, 0x30, 0x00, 1, 0, 1, 0, 0x55];
+  const at = bytes.findIndex((_, i) => raster.every((b, j) => bytes[i + j] === b));
+  assert.ok(at > 0, "QR code présent");
+  assert.deepEqual(bytes.slice(at - 3, at), [0x1b, 0x61, 0x01], "centré");
+  const code = bytes.findIndex((_, i) => bytes[i] === 0x1b && bytes[i + 1] === 0x21 && bytes[i + 2] === 0x38);
+  assert.ok(code > at, "code en gras, double hauteur et double largeur, après le QR code");
+  const without = [...ticketBytes(rows)];
+  assert.equal(without.findIndex((_, i) => without[i] === 0x1d && without[i + 1] === 0x76), -1);
+});

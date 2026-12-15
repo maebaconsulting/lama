@@ -38,6 +38,8 @@ const RULES: Rule[] = [
   // Fidélité (mini CRM § 2) : solde et écritures pour la réception et la gérante ; correction par la gérante seule.
   { methods: ["GET"], path: /^\/api\/clients\/[^/]+\/loyalty$/, roles: FRONT },
   { methods: ["POST"], path: /^\/api\/clients\/[^/]+\/loyalty$/, roles: MANAGER },
+  // Carte de fidélité sur ticket (conception du 15/12/2026, § 2) : gérante et réception, comme la fiche.
+  { methods: ["POST"], path: /^\/api\/clients\/\d+\/card$/, roles: FRONT },
   { methods: ["GET"], path: /^\/api\/clients(\/|$)/, roles: BUSINESS },
   { methods: ["GET"], path: /^\/api\/institut\/logos\/impression$/, roles: MANAGER },
   { methods: ["PUT", "DELETE"], path: /^\/api\/institut\/logos\/[^/]+$/, roles: MANAGER },

@@ -1278,6 +1278,7 @@ export const fr = {
   "crm.voir_toutes": "Voir toutes les clientes",
   // Mini CRM, vague 2 : correction des points au journal
   "journal.action.fidelite.correction": "Points de fidélité corrigés",
+  "journal.action.cliente.carte": "Code de carte de fidélité remplacé",
   // Mini CRM, vague 2 : rubrique « Fidélité » des Réglages
   "reglages.rubrique.fidelite": "Clientes et fidélité",
   "reglages_crm.description": "Fiche cliente enrichie, fidélité, relances et campagnes.",
@@ -1407,6 +1408,12 @@ export const fr = {
   "campagne.probleme.variable": "Variable inconnue\u00a0: {variable}.",
   // Mini CRM, vague 4 : numéro de carte.
   "crm.carte": "Numéro de carte",
+  "carte.bouton": "Carte de fidélité",
+  "carte.imprimee": "Carte imprimée\u00a0: {code}",
+  "carte.non_imprimee": "Code {code} enregistré, ticket non imprimé\u00a0: {raison}",
+  "carte.remplacer": "Remplacer le code",
+  "carte.remplacer_titre": "Remplacer le code de la carte",
+  "carte.remplacer_aide": "L'ancien code ne retrouvera plus cette cliente. Imprimez la nouvelle carte et demandez-lui de photographier le nouveau ticket.",
   "crm.carte_aide": "Lettres et chiffres, de 4 à 32. Un lecteur de cartes branché à la tablette le tape dans la recherche.",
   "crm.chercher_nom_carte": "Nom ou numéro de carte",
   // Transfert des rendez-vous (spec du 04/10/2026) : message et Réglages.

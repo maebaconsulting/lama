@@ -103,6 +103,7 @@ export function pairLines(left: string, right: string, width: number): string[] 
 const MODES: Record<TicketStyle, number> = {
   nom: 0x18, total: 0x18, titre: 0x08, numero: 0x08,
   entete: 0x00, corps: 0x00, detail: 0x00, mention: 0x00, merci: 0x00,
+  code: 0x38,
 };
 
 /** Image raster (`GS v 0`, mode normal) : largeur en octets, hauteur en points, petit-boutiste. */
@@ -115,9 +116,10 @@ export function rasterBytes(img: PrintImage): number[] {
  * Octets ESC/POS d'un ticket : initialisation, table CP858, rangées, avance
  * et coupe. `duplicate` : libellé imprimé en gras et centré sous le titre
  * (« DUPLICATA »), pour une réimpression. `logo` : image de l'institut,
- * imprimée centrée là où la rangée `logo` se trouve (rien sans image).
+ * imprimée centrée là où la rangée `logo` se trouve (rien sans image). `qr` :
+ * QR code de la carte de fidélité, centré là où la rangée `qr` se trouve.
  */
-export function ticketBytes(rows: TicketRow[], options: { duplicate?: string; logo?: PrintImage | null } = {}): Buffer {
+export function ticketBytes(rows: TicketRow[], options: { duplicate?: string; logo?: PrintImage | null; qr?: PrintImage | null } = {}): Buffer {
   const out: number[] = [ESC, 0x40, ESC, 0x74, CODE_PAGE];
   let mode = -1;
   let align = -1;
@@ -132,12 +134,13 @@ export function ticketBytes(rows: TicketRow[], options: { duplicate?: string; lo
       line("-".repeat(COLUMNS));
       continue;
     }
-    if (row.type === "logo") {
-      // Logo de l'institut (vague B) : image tramée, centrée, puis retour à la ligne ; sans image, rien.
-      if (!options.logo) continue;
+    if (row.type === "logo" || row.type === "qr") {
+      // Logo de l'institut (vague B) ou QR code de la carte : image tramée, centrée, puis retour à la ligne ; sans image, rien.
+      const image = row.type === "logo" ? options.logo : options.qr;
+      if (!image) continue;
       setMode(0);
       setAlign(1);
-      out.push(...rasterBytes(options.logo), 0x0a);
+      out.push(...rasterBytes(image), 0x0a);
       continue;
     }
     setMode(MODES[row.style]);

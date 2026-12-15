@@ -1279,6 +1279,7 @@ export const en: Dictionary = {
   "crm.voir_toutes": "See all clients",
   // Mini CRM, vague 2 : correction des points au journal
   "journal.action.fidelite.correction": "Loyalty points corrected",
+  "journal.action.cliente.carte": "Loyalty card code replaced",
   // Mini CRM, vague 2 : rubrique « Fidélité » des Réglages
   "reglages.rubrique.fidelite": "Clients and loyalty",
   "reglages_crm.description": "Rich client record, loyalty, follow-ups and campaigns.",
@@ -1408,6 +1409,12 @@ export const en: Dictionary = {
   "campagne.probleme.variable": "Unknown variable: {variable}.",
   // Mini CRM, wave 4: card number.
   "crm.carte": "Card number",
+  "carte.bouton": "Loyalty card",
+  "carte.imprimee": "Card printed: {code}",
+  "carte.non_imprimee": "Code {code} saved, receipt not printed: {raison}",
+  "carte.remplacer": "Replace the code",
+  "carte.remplacer_titre": "Replace the card code",
+  "carte.remplacer_aide": "The old code will no longer find this client. Print the new card and ask the client to take a photo of the new receipt.",
   "crm.carte_aide": "Letters and digits, 4 to 32. A card reader plugged into the tablet types it into the search.",
   "crm.chercher_nom_carte": "Name or card number",
   // Appointment transfer (spec of 04/10/2026): message and Settings.

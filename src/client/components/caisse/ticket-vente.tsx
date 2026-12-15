@@ -18,6 +18,7 @@ import { BoutonDestructif, Montant } from "../comptoir";
 import { Case, SELECT } from "../reglages/elements";
 import { FenetreSupplement } from "./fenetre-supplement";
 import { ChoixCliente, FenetrePourboire, FenetreRecompense, FenetreRemise } from "./fenetres";
+import { BoutonCarteFidelite } from "../fiches/carte-fidelite";
 import { useSoldeFidelite } from "../../hooks/use-solde-fidelite";
 import { pointsText, rewardChoices } from "@/lib/fidelite";
 
@@ -119,6 +120,8 @@ export function TicketVente({ ticket, lines, catalog, totals, deposit = null, de
             )}
             {missingClient && <p className="text-sm text-encre-rouge">{t("caisse.cliente_obligatoire")}</p>}
             {loyalty && client && balance !== null && <p className="text-sm text-muted-foreground">{pointsText(balance, lang)}</p>}
+            {/* Carte de fidélité sur ticket (conception du 15/12/2026, § 2) : créée ou réimprimée au desk, jamais remplacée ici ; fidélité active, jamais pour la praticienne (`loyalty` nul). */}
+            {loyalty && client && <BoutonCarteFidelite clientId={client.id} remplacer={false} />}
             {retiree && loyalty === null && reward === null && (
               <p role="status" className="text-sm text-encre-rouge">{t(retiree === "crm" ? "caisse.recompense_retiree_crm" : "caisse.recompense_retiree_fidelite")}</p>
             )}

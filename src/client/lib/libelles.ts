@@ -53,7 +53,7 @@ const AUDIT_ACTIONS = [
   "reglage", "reglage.devise", "envoi.relance", "sauvegarde", "restauration", "facture.emise", "facture.remise_plafond", "avoir.emis", "caisse.cloture", "bon.emis", "bon.annule", "acompte.encaisse", "acompte.rembourse", "acompte.garde",
   "whatsapp.session", "whatsapp.manuel", "whatsapp.libre", "whatsapp.document", "whatsapp.produit", "whatsapp.meta_essai", "whatsapp.meta_verification", "campagne.envoyee", "impression.duplicata", "tiroir.ouverture",
   "sms.essai", "cliente.canal_sms", "logo.depot", "logo.retrait",
-  "produit.photo_depot", "produit.photo_retrait", "fidelite.correction", "rdv.transfert",
+  "produit.photo_depot", "produit.photo_retrait", "fidelite.correction", "cliente.carte", "rdv.transfert",
   "rdv.suppression", "rdv.note_suppression", "cliente.suppression", "membre.suppression", "prestation.suppression", "prestation.prix", "catalogue.import", "import.clientes", "import.produits", "import.rendez_vous",
   "creneau.suppression", "produit.suppression", "produit.prix", "produit.stock", "heure.reglee", "heure.refus",
   "en_ligne.confirmation", "en_ligne.autre_horaire", "en_ligne.refus", "en_ligne.cloture", "en_ligne.rendez_vous",

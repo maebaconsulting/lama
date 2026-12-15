@@ -12,6 +12,7 @@ import { readSlip, slipNumber, slipRows } from "../caisse/bon.ts";
 import { closingRows, readClosing } from "../caisse/cloture.ts";
 import { closingIdentity } from "../caisse/cloture-routes.ts";
 import { invoiceTicket, readInvoice } from "../caisse/routes.ts";
+import { cardRows } from "../crm/carte-ticket.ts";
 import { ticketRows, type TicketDocument } from "../caisse/ticket.ts";
 import { readPrintImage } from "../institut/logos.ts";
 import { message, type Lang } from "../messages.ts";
@@ -20,6 +21,7 @@ import type { StorageBinding } from "../storage.ts";
 import { ticketBytes } from "./escpos.ts";
 import { unpackPrintImage, type PrintImage } from "./image-logo.ts";
 import { exclusive, sendToPrinter, type PrintFailure } from "./imprimante.ts";
+import { qrImage } from "./qr.ts";
 
 export type PrintKind = "invoice" | "credit" | "deposit" | "closing" | "slip";
 export const PRINT_KINDS: readonly PrintKind[] = ["invoice", "credit", "deposit", "closing", "slip"];
@@ -101,5 +103,14 @@ export function printSlip(storage: StorageBinding, id: number, address: string, 
     const sent = await sendToPrinter(address, bytes, { checkStatus: true });
     if (!sent.ok) return sent;
     return { ok: true, number: slipNumber(slip), duplicate: false } as const;
+  });
+}
+
+/** Imprime la carte de fidélité d'une cliente (conception du 15/12/2026, § 4). Document interne : rien n'est compté. */
+export function printCard(client: { name: string; card: string }, address: string, lang: Lang, now: number): Promise<{ ok: true } | { ok: false; reason: PrintFailure }> {
+  return exclusive(async () => {
+    const logo = await paperLogo();
+    const rows = cardRows(client, await closingIdentity(), lang, now, { logo: logo !== null });
+    return sendToPrinter(address, ticketBytes(rows, { logo, qr: qrImage(client.card) }), { checkStatus: true });
   });
 }

@@ -24,6 +24,8 @@ import { PucesEtiquettes } from "./etiquettes";
 import { SyntheseCliente } from "./synthese-cliente";
 import { WhatsappCliente } from "./whatsapp-cliente";
 import { FideliteCliente } from "./fidelite-cliente";
+import { BoutonCarteFidelite } from "./carte-fidelite";
+import { formatCardCode } from "../../../shared/carte";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -91,7 +93,7 @@ function NoteCliente({ id, notes, editable, field = "notes", libelle, exemple, v
  * le chantier (ligne des visites, coordonnées, numéro de carte, note).
  */
 export function FicheCliente() {
-  const { selectedClient: client, selectedClientAppointments: appointments, selectedClientSummary: summary, openPanel, deleteClient } = useApp();
+  const { selectedClient: client, selectedClientAppointments: appointments, selectedClientSummary: summary, openPanel, deleteClient, selectClient } = useApp();
   const { account } = useAuth();
   const { t, tn, lang } = useI18n();
   const commands = clientCommands(account.role);
@@ -128,6 +130,8 @@ export function FicheCliente() {
           {commands.edit && <Button variant="outline" className={ACTION} onClick={() => setEditing(true)}>{t("commun.modifier")}</Button>}
         </div>
       )}
+      {/* Carte de fidélité sur ticket (conception du 15/12/2026) : gérante et réception, comme « Modifier », fidélité active. */}
+      {commands.edit && parts.loyalty && <BoutonCarteFidelite clientId={client.id} remplacer onChange={() => void selectClient(client.id)} />}
 
       {parts.summary && summary && <SyntheseCliente summary={summary} />}
 
@@ -143,7 +147,7 @@ export function FicheCliente() {
           ) : EMPTY}
         </LigneDetail>
         {parts.birthday && <LigneDetail libelle={t("crm.anniversaire")}>{client.birthday ? birthdayLabel(client.birthday, lang) : EMPTY}</LigneDetail>}
-        <LigneDetail libelle={t("crm.carte")}>{client.card ? <span className="chiffres-tabulaires">{client.card}</span> : EMPTY}</LigneDetail>
+        <LigneDetail libelle={t("crm.carte")}>{client.card ? <span className="chiffres-tabulaires">{formatCardCode(client.card)}</span> : EMPTY}</LigneDetail>
         {parts.preferences && (
           <div className="@md:col-span-2">
             <LigneDetail libelle={t("crm.preferences")}>

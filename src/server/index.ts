@@ -38,6 +38,7 @@ import { attachSupplements, insertSupplements, parseSupplement, resolveSupplemen
 import { SupplementError } from "./supplements/catalogue.ts";
 import { SUPPLEMENTS_PAR_PRESTATION, SUPPLEMENTS_PAR_RENDEZ_VOUS } from "../shared/supplements.ts";
 import { mountLoyaltyRoutes } from "./crm/fidelite-routes.ts";
+import { mountCardRoutes } from "./crm/carte-routes.ts";
 import { mountImportRoutes } from "./import/routes.ts";
 import { IMPORT_MAX_OCTETS } from "../shared/import.ts";
 import { loyaltySummary, readLoyaltySettings } from "./crm/fidelite.ts";
@@ -176,6 +177,7 @@ mountProductImageRoutes(app);
 mountCaisseRoutes(app);
 mountSupplementRoutes(app);
 mountLoyaltyRoutes(app);
+mountCardRoutes(app);
 mountImportRoutes(app);
 mountClotureRoutes(app);
 mountBonRoutes(app);

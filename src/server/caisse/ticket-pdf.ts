@@ -36,6 +36,7 @@ const STYLES: Record<TicketStyle, { font: Font; size: number; spacing?: number }
   total: { font: "garamond-600", size: 13 },
   mention: { font: "jost-400", size: 7 },
   merci: { font: "garamond-400", size: 10.5 },
+  code: { font: "garamond-600", size: 15 },
 };
 
 const FONTS: Font[] = ["garamond-400", "garamond-600", "jost-400", "jost-500"];
@@ -76,6 +77,9 @@ function layout(pdf: PDFKit.PDFDocument, rows: TicketRow[], draw: boolean, logo:
       y += RULE_SPACE;
       if (draw) pdf.save().moveTo(MARGIN, y).lineTo(TICKET_WIDTH - MARGIN, y).lineWidth(0.5).dash(1.5, { space: 1.5 }).stroke("#000000").restore();
       y += RULE_SPACE;
+    } else if (row.type === "qr") {
+      // QR code de la carte de fidélité : imprimé sur papier seulement, jamais en PDF.
+      continue;
     } else if (row.type === "logo") {
       // Logo de l'institut (vague B) : boîte de 40 × 18 mm, centrée ; image absente ou illisible : rien, jamais d'échec.
       if (!logo) continue;
